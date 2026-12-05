@@ -89,6 +89,8 @@ def init_db():
             item_name TEXT NOT NULL,
             quantity INTEGER NOT NULL,
             cost REAL NOT NULL,
+            discount_percent REAL NOT NULL DEFAULT 0,
+            discount_mode TEXT NOT NULL DEFAULT 'percent',
             discount REAL NOT NULL DEFAULT 0,
             total REAL NOT NULL,
             FOREIGN KEY (bill_id) REFERENCES bills (id) ON DELETE CASCADE
@@ -99,6 +101,27 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_bill_items_bill ON bill_items (bill_id);
         """
     )
+
+    item_columns = {
+        row[1] for row in db.execute("PRAGMA table_info(bill_items)").fetchall()
+    }
+    if "discount_percent" not in item_columns:
+        db.execute(
+            "ALTER TABLE bill_items ADD COLUMN discount_percent REAL NOT NULL DEFAULT 0"
+        )
+        db.execute(
+            """
+            UPDATE bill_items
+            SET discount_percent = ROUND(discount * 100.0 / (quantity * cost), 2)
+            WHERE discount > 0 AND quantity * cost > 0
+            """
+        )
+
+    if "discount_mode" not in item_columns:
+        db.execute(
+            "ALTER TABLE bill_items ADD COLUMN discount_mode TEXT NOT NULL DEFAULT 'percent'"
+        )
+
     db.commit()
     db.close()
 
@@ -261,39 +284,76 @@ def parse_items(raw_items):
             raise ValueError(f"Item {index} is invalid.")
 
         item_name = str(item.get("item_name", "")).strip()
-        if item_name not in ITEM_OPTIONS:
-            raise ValueError(f"Choose a valid item for row {index}.")
+        if not item_name:
+            raise ValueError(f"Enter an item name for row {index}.")
+        if len(item_name) > 60:
+            raise ValueError(f"Item name for row {index} must be 60 characters or less.")
+        if any(ord(character) < 32 for character in item_name):
+            raise ValueError(f"Item name for row {index} contains invalid characters.")
 
         try:
             quantity = int(item.get("quantity", 1))
             cost = money(item.get("cost", 0))
-            discount = money(item.get("discount", 0))
+            discount_percent = money(item.get("discount_percent", 0))
+            discount_amount = money(
+                item.get("discount_amount", item.get("discount", 0))
+            )
         except (InvalidOperation, TypeError, ValueError):
             raise ValueError(f"Check the quantity, cost, and discount for row {index}.")
+
+        discount_mode = str(item.get("discount_mode", "percent")).strip().lower()
+        if discount_mode not in {"percent", "amount"}:
+            discount_mode = "percent"
 
         if quantity < 1:
             raise ValueError(f"Quantity must be at least 1 for row {index}.")
         if cost < 0:
             raise ValueError(f"Cost cannot be negative for row {index}.")
-        if discount < 0:
-            raise ValueError(f"Discount cannot be negative for row {index}.")
+        if discount_percent < 0 or discount_percent > 100:
+            raise ValueError(f"Discount must be between 0% and 100% for row {index}.")
+        if discount_amount < 0:
+            raise ValueError(f"Discount amount cannot be negative for row {index}.")
 
         gross = money(cost * quantity)
-        if discount > gross:
-            raise ValueError(
-                f"Discount for {item_name} cannot be more than its cost."
+
+        if discount_mode == "amount":
+            if discount_amount > gross:
+                raise ValueError(
+                    f"Discount for row {index} cannot be more than its total "
+                    f"of {inr(gross)}."
+                )
+            discount = discount_amount
+            derived_percent = (
+                money(discount * Decimal("100") / gross) if gross > 0 else money(0)
             )
+            stored_percent = derived_percent
+        else:
+            discount = money(gross * discount_percent / Decimal("100"))
+            stored_percent = discount_percent
 
         parsed.append(
             {
                 "item_name": item_name,
                 "quantity": quantity,
                 "cost": cost,
+                "discount_mode": discount_mode,
+                "discount_percent": stored_percent,
                 "discount": discount,
                 "total": money(gross - discount),
             }
         )
     return parsed
+
+
+def custom_item_options(db):
+    rows = db.execute(
+        "SELECT DISTINCT item_name FROM bill_items ORDER BY item_name COLLATE NOCASE"
+    ).fetchall()
+    return [
+        row["item_name"]
+        for row in rows
+        if row["item_name"] not in ITEM_OPTIONS
+    ]
 
 
 def form_defaults(db):
@@ -425,8 +485,9 @@ def new_bill():
             db.executemany(
                 """
                 INSERT INTO bill_items (
-                    bill_id, item_name, quantity, cost, discount, total
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    bill_id, item_name, quantity, cost, discount_percent,
+                    discount_mode, discount, total
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -434,6 +495,8 @@ def new_bill():
                         item["item_name"],
                         item["quantity"],
                         float(item["cost"]),
+                        float(item["discount_percent"]),
+                        item["discount_mode"],
                         float(item["discount"]),
                         float(item["total"]),
                     )
@@ -459,6 +522,7 @@ def new_bill():
                 page_eyebrow="Create invoice",
                 form_values=form_values,
                 initial_items=draft_items,
+                saved_custom_items=custom_item_options(db),
                 error=message,
             )
 
@@ -470,6 +534,7 @@ def new_bill():
         page_eyebrow="Create invoice",
         form_values=form_values,
         initial_items=[],
+        saved_custom_items=custom_item_options(db),
         error=None,
     )
 

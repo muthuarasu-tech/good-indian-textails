@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#651d2b">
     <title>{% block title %}{{ page_title }} · {{ business.name }}{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/good-indian-textile-logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
@@ -16,13 +17,11 @@
 
         <aside class="sidebar" id="sidebar">
             <a class="brand" href="{{ url_for('dashboard') }}" aria-label="{{ business.name }} home">
-                <span class="brand-mark" aria-hidden="true">
-                    <span class="brand-mark-inner">GI</span>
-                </span>
-                <span class="brand-copy">
-                    <strong>Good Indian</strong>
-                    <small>Textile</small>
-                </span>
+                <img
+                    class="brand-logo"
+                    src="{{ url_for('static', filename='images/good-indian-textile-logo.png') }}"
+                    alt="Good Indian Textails logo"
+                >
             </a>
 
             <div class="sidebar-rule" aria-hidden="true">

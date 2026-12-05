@@ -15,13 +15,10 @@
             <a class="hero-text-link" href="{{ url_for('bills') }}">View billing history <span>→</span></a>
         </div>
     </div>
-    <div class="hero-emblem" aria-hidden="true">
+    <div class="hero-emblem hero-emblem-logo" aria-hidden="true">
         <span class="emblem-ring"></span>
-        <span class="emblem-thread"></span>
-        <div class="emblem-center">
-            <span class="emblem-star">✦</span>
-            <strong>GI</strong>
-            <small>TEXTILE</small>
+        <div class="hero-logo-frame">
+            <img src="{{ url_for('static', filename='images/good-indian-textile-logo.png') }}" alt="">
         </div>
         <span class="emblem-dot dot-one"></span>
         <span class="emblem-dot dot-two"></span>
@@ -193,7 +190,7 @@
             <span class="tip-icon">✦</span>
             <div>
                 <strong>A little billing tip</strong>
-                <p>Add every item on one bill. The discount and grand total are calculated automatically.</p>
+                <p>Apply a percentage or a fixed rupee amount on any item — totals update automatically.</p>
             </div>
         </div>
     </section>

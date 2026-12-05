@@ -6,8 +6,10 @@ A local billing workspace for **Good Indian Textile**. Create itemised bills, ap
 
 - Customer name, customer ID, phone, date, and automatic bill number
 - Item dropdown with Saree, Shirt, Pant, Slippers, Inner Wear B, Inner Wear G, Kids Wear, T-Shirt, Shorts, Belt, and Makeup Items
-- Multiple items per bill with quantity, cost, and per-item discount
-- Live subtotal, total discount, and grand total
+- Add unlimited item rows, or create custom item names from the Items section
+- Multiple items per bill with quantity, cost, and a discount that can be a percentage or a manual rupee amount
+- Live discount calculation, subtotal, total discount, and grand total
+- Good Indian Textails logo on the dashboard, sidebar, invoice, and browser tab
 - Cash, UPI, and Card payment tracking
 - Saved bills with search by bill number, name, customer ID, or phone
 - Printable A4 invoice with amount in words

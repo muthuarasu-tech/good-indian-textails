@@ -25,11 +25,12 @@
 
     <header class="invoice-header">
         <div class="invoice-brand">
-            <span class="invoice-mark">GI</span>
-            <div>
-                <h2>Good Indian <em>Textile</em></h2>
-                <p>{{ business.tagline }}</p>
-            </div>
+            <img
+                class="invoice-logo"
+                src="{{ url_for('static', filename='images/good-indian-textile-logo.png') }}"
+                alt="Good Indian Textails logo"
+            >
+            <p>{{ business.tagline }}</p>
         </div>
         <div class="invoice-title">
             <span>INVOICE</span>
@@ -88,7 +89,17 @@
                     </td>
                     <td class="align-center">{{ item.quantity }}</td>
                     <td class="align-right">{{ item.cost | inr }}</td>
-                    <td class="align-right">{% if item.discount %}{{ item.discount | inr }}{% else %}—{% endif %}</td>
+                    <td class="align-right">
+                        {% if item.discount %}
+                            {% if item.discount_mode == 'amount' %}
+                            <strong class="invoice-discount-percent">{{ item.discount | inr }}</strong>
+                            <span class="invoice-item-note">Manual discount</span>
+                            {% else %}
+                            <strong class="invoice-discount-percent">{{ "%g" | format(item.discount_percent) }}%</strong>
+                            <span class="invoice-item-note">{{ item.discount | inr }}</span>
+                            {% endif %}
+                        {% else %}—{% endif %}
+                    </td>
                     <td class="align-right"><strong>{{ item.total | inr }}</strong></td>
                 </tr>
                 {% endfor %}

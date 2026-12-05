@@ -64,7 +64,7 @@
                         <p class="section-kicker">Step 02</p>
                         <h2>Items &amp; pricing</h2>
                     </div>
-                    <span class="step-chip">{{ item_options|length }} categories</span>
+                    <span class="step-chip">Unlimited items</span>
                 </div>
 
                 <div class="items-table-wrap">
@@ -75,7 +75,7 @@
                                 <th>Item</th>
                                 <th class="qty-col">Qty</th>
                                 <th>Cost (₹)</th>
-                                <th>Discount (₹)</th>
+                                <th class="discount-col">Discount</th>
                                 <th class="align-right">Total</th>
                                 <th class="remove-col"></th>
                             </tr>
@@ -85,11 +85,17 @@
                 </div>
 
                 <div class="items-footer">
-                    <button type="button" class="btn btn-ghost" id="add-item">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-                        Add another item
-                    </button>
-                    <p class="items-hint">Discount is the rupee amount subtracted from each line.</p>
+                    <div class="items-actions">
+                        <button type="button" class="btn btn-ghost" id="add-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                            Add another item
+                        </button>
+                        <button type="button" class="btn btn-ghost" id="add-custom-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"></path><path d="M17 14v7M13.5 17.5h7"></path></svg>
+                            New item name
+                        </button>
+                    </div>
+                    <p class="items-hint">Use % for an automatic percentage discount, or ₹ to reduce a line by a fixed amount.</p>
                 </div>
 
                 <div class="form-alert" id="form-alert" role="alert" hidden>
@@ -159,6 +165,29 @@
     </div>
 </form>
 
+<div class="modal-backdrop" id="custom-item-modal" hidden>
+    <div class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="custom-item-title">
+        <button type="button" class="modal-close" id="close-custom-item" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+        </button>
+        <span class="modal-kicker">Item library</span>
+        <h3 id="custom-item-title">Add a new item</h3>
+        <p class="modal-copy">Create an item name for anything else you sell. It will be available in the item list for future bills on this device.</p>
+        <div class="form-field">
+            <label for="custom-item-name">Item name</label>
+            <input type="text" id="custom-item-name" maxlength="60" placeholder="e.g. Dupatta, Kurti, Bed Sheet" autocomplete="off">
+            <span class="modal-error" id="custom-item-error" hidden></span>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="cancel-custom-item">Cancel</button>
+            <button type="button" class="btn btn-primary" id="save-custom-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                Add item
+            </button>
+        </div>
+    </div>
+</div>
+
 <template id="item-row-template">
     <tr class="item-row">
         <td class="row-num"><span class="row-number">1</span></td>
@@ -168,6 +197,10 @@
                     {% for option in item_options %}
                     <option value="{{ option }}">{{ option }}</option>
                     {% endfor %}
+                    {% for option in saved_custom_items %}
+                    <option value="{{ option }}">{{ option }}</option>
+                    {% endfor %}
+                    <option value="__custom__">+ Add new item...</option>
                 </select>
                 <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
             </div>
@@ -181,10 +214,20 @@
                 <input type="number" data-field="cost" value="" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Cost per item" required>
             </div>
         </td>
-        <td>
-            <div class="rupee-input">
-                <span>₹</span>
-                <input type="number" data-field="discount" value="" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Discount amount">
+        <td class="discount-col">
+            <div class="discount-control" data-discount-mode="percent">
+                <div class="mode-switch" role="group" aria-label="Discount type">
+                    <button type="button" class="mode-option is-active" data-mode-option="percent" aria-pressed="true" title="Percentage discount">%</button>
+                    <button type="button" class="mode-option" data-mode-option="amount" aria-pressed="false" title="Manual amount discount">₹</button>
+                </div>
+                <div class="percent-input" data-mode-input="percent">
+                    <input type="number" data-field="discount_percent" value="" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0" aria-label="Discount percentage">
+                    <span>%</span>
+                </div>
+                <div class="rupee-input" data-mode-input="amount" hidden>
+                    <span>₹</span>
+                    <input type="number" data-field="discount_amount" value="" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Discount amount in rupees">
+                </div>
             </div>
         </td>
         <td class="align-right line-total" data-line-total>₹0.00</td>
@@ -197,6 +240,7 @@
 </template>
 
 <script type="application/json" id="initial-items">{{ initial_items | tojson }}</script>
+<script type="application/json" id="saved-custom-items">{{ saved_custom_items | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}
